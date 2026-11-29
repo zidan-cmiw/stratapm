@@ -1,0 +1,28 @@
+name: stratapm
+
+# PostgreSQL 16 for StrataPM (report §3.1).
+# Use this instead of the portable server when Docker Desktop is running:
+#   docker compose up -d db
+# Credentials match backend/.env (stratapm / stratapm / stratapm).
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: stratapm-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: stratapm
+      POSTGRES_USER: stratapm
+      POSTGRES_PASSWORD: stratapm
+    ports:
+      - '5432:5432'
+    volumes:
+      - stratapm-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U stratapm -d stratapm']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  stratapm-pgdata:
