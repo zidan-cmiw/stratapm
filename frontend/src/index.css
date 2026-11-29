@@ -1,0 +1,322 @@
+@import 'tailwindcss';
+@import './styles/fonts.css';
+
+/* ==================================================================
+   StrataPM design tokens — "Enterprise Clarity" (report §3.5.1).
+   Deep slate shell, light canvas, indigo accent, semantic trio.
+   Elevation is reserved for things that actually float; panels are
+   drawn with hairlines so the interface stays precise, not soft.
+   ================================================================== */
+@theme {
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* One deliberate type ramp: 10 · 11 · 12 · 13 · 15 · 20 · 26 · 34 · 44 */
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 1.35;
+  --text-xs: 0.6875rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.75rem;
+  --text-sm--line-height: 1.45;
+  --text-md: 0.8125rem;
+  --text-md--line-height: 1.45;
+  --text-lg: 0.9375rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.2;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: 1.08;
+  --text-4xl: 2.75rem;
+  --text-4xl--line-height: 1.02;
+
+  --color-shell-950: #0a101f;
+  --color-shell-900: #0f172a;
+  --color-shell-800: #16203a;
+  --color-shell-700: #1e2a47;
+  --color-shell-600: #2b3a5e;
+  --color-shell-ink: #cbd5e1;
+  --color-shell-muted: #8290ad;
+
+  --color-canvas: #f5f6fa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fafbfe;
+  --color-line: #e3e7ef;
+  --color-line-strong: #ced5e3;
+
+  --color-ink-900: #0f172a;
+  --color-ink-800: #1c2740;
+  --color-ink-700: #33415c;
+  --color-ink-600: #4a5878;
+  --color-ink-500: #64748b;
+  --color-ink-400: #8b98ae;
+  --color-ink-300: #aab4c6;
+
+  --color-brand-700: #3730a3;
+  --color-brand-600: #4338ca;
+  --color-brand-500: #4f46e5;
+  --color-brand-400: #6366f1;
+  --color-brand-200: #c7d2fe;
+  --color-brand-100: #e0e7ff;
+  --color-brand-50: #eef2ff;
+
+  --color-ok-700: #047857;
+  --color-ok-600: #059669;
+  --color-ok-500: #10b981;
+  --color-ok-100: #d1fae5;
+  --color-ok-50: #ecfdf5;
+
+  --color-warn-700: #b45309;
+  --color-warn-600: #d97706;
+  --color-warn-500: #f59e0b;
+  --color-warn-100: #fef3c7;
+  --color-warn-50: #fffbeb;
+
+  --color-bad-700: #b91c1c;
+  --color-bad-600: #dc2626;
+  --color-bad-500: #ef4444;
+  --color-bad-100: #fee2e2;
+  --color-bad-50: #fef2f2;
+
+  --radius-panel: 13px;
+  --shadow-float: 0 1px 2px rgb(15 23 42 / 0.06), 0 20px 48px -24px rgb(15 23 42 / 0.4);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink-900);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    letter-spacing: -0.002em;
+  }
+
+  /* Tabular figures everywhere a number is compared or scanned. */
+  table,
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-100);
+    color: var(--color-brand-700);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-line-strong);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-ink-400);
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* Panels: hairline only. Elevation belongs to overlays that float. */
+  .panel {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    min-width: 0;
+  }
+
+  .panel-flat {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    min-width: 0;
+  }
+
+  /* Small tracked labels that sit above a value. */
+  .meta-label {
+    font-size: var(--text-2xs);
+    line-height: 1.2;
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--color-ink-500);
+  }
+
+  .mono-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.01em;
+  }
+
+  .row-hover {
+    transition: background-color 120ms var(--ease-out);
+  }
+
+  .row-hover:hover {
+    background-color: var(--color-surface-muted);
+  }
+
+  /* ---- Motion ---------------------------------------------------
+     One authored moment: the capacity matrix settles column by column.
+     Everything else is feedback: short, composited, interrupted freely. */
+  .page-enter {
+    animation: page-rise 220ms var(--ease-out) both;
+  }
+
+  .panel-enter {
+    animation: page-rise 260ms var(--ease-out) both;
+  }
+
+  .cell-enter {
+    animation: cell-settle 320ms var(--ease-out) both;
+  }
+
+  .drawer-in {
+    animation: drawer-in 260ms var(--ease-out) both;
+  }
+
+  .modal-in {
+    animation: modal-in 200ms var(--ease-out) both;
+  }
+
+  .scrim-in {
+    animation: fade-in 180ms ease-out both;
+  }
+
+  .toast-in {
+    animation: toast-in 200ms var(--ease-out) both;
+  }
+
+  .fade-in {
+    animation: fade-in 180ms ease-out both;
+  }
+}
+
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cell-settle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0.4;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Loading placeholders are static: no shimmer, no pulse. */
+.skeleton {
+  background-color: #edf0f6;
+  border-radius: 7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Keep opacity feedback, drop spatial movement. */
+  .page-enter,
+  .panel-enter,
+  .cell-enter,
+  .drawer-in,
+  .modal-in,
+  .toast-in {
+    transform: none !important;
+  }
+
+  .cell-enter,
+  .panel-enter {
+    animation-delay: 0ms !important;
+  }
+}
