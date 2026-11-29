@@ -29,8 +29,18 @@ echo [=] APP_KEY siap
 
 echo.
 echo === 3/6 PostgreSQL 16 ===
-call "%ROOT%\scripts\start-db.cmd"
-if errorlevel 1 goto :fail
+powershell -NoProfile -Command "if ((Test-NetConnection -ComputerName 127.0.0.1 -Port 5432 -WarningAction SilentlyContinue).TcpTestSucceeded) { exit 0 } else { exit 1 }"
+if errorlevel 1 (
+  echo [*] Tidak ada PostgreSQL yang mendengarkan di 127.0.0.1:5432
+  if exist "%ROOT%\_tools\pgsql\bin\pg_ctl.exe" (
+    call "%ROOT%\scripts\start-db.cmd"
+    if errorlevel 1 goto :dbmissing
+  ) else (
+    goto :dbmissing
+  )
+) else (
+  echo [=] PostgreSQL sudah berjalan di 127.0.0.1:5432
+)
 call "%ROOT%\scripts\setup-db.cmd"
 if errorlevel 1 goto :fail
 
@@ -59,6 +69,16 @@ echo.
 echo   Buka http://localhost:5173 dan login dengan sarah.pm@nusantaradigital.id / Stratapm2026
 echo.
 exit /b 0
+
+:dbmissing
+echo.
+echo [x] PostgreSQL 16 tidak ditemukan di mesin ini.
+echo     Pilih salah satu:
+echo       1. Docker  : docker compose up -d db    (lalu jalankan setup.cmd lagi)
+echo       2. Install : PostgreSQL 16 untuk Windows, buat role/database "stratapm"
+echo                    (user "stratapm", password "stratapm", sesuai backend\.env)
+echo.
+exit /b 1
 
 :fail
 echo.

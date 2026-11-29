@@ -1,12 +1,15 @@
 @echo off
 REM Creates the stratapm role + database on the local PostgreSQL 16 server.
+REM If only Docker is available, the compose file already creates them.
 setlocal
 set "ROOT=%~dp0.."
 set "PGBIN=%ROOT%\_tools\pgsql\bin"
 
 if not exist "%PGBIN%\psql.exe" (
-  echo [x] psql tidak ditemukan di "%PGBIN%".
-  exit /b 1
+  echo [=] psql lokal tidak ada. Jika memakai Docker, role/database sudah dibuat oleh compose:
+  echo     docker compose up -d db
+  echo [=] Lanjut dengan migrasi: cd backend ^&^& php artisan migrate:fresh --seed
+  exit /b 0
 )
 
 echo [*] Memastikan role "stratapm" ...
