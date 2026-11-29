@@ -28,21 +28,32 @@ class TimesheetController extends Controller
     ) {}
 
     /**
-     * GET /api/v1/timesheets?scope=mine|queue
-     * mine  → the caller's own log, every status.
-     * queue → submitted entries waiting for a decision (PM sees own projects, Executive sees all).
+     * GET /api/v1/timesheets?scope=mine|queue|history
+     * mine    → the caller's own log, every status.
+     * queue   → submitted entries waiting for a decision (PM sees own projects, Executive sees all).
+     * history → approved entries (PM: projects they manage; Executive: all), for the
+     *           "Approved History" tab in mockup 06.
      */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $scope = $user->isMember() ? 'mine' : (string) $request->string('scope', 'mine');
-        $scope = $scope === 'queue' ? 'queue' : 'mine';
+        $requestedScope = (string) $request->string('scope', 'mine');
+        $scope = $user->isMember()
+            ? 'mine'
+            : (in_array($requestedScope, ['queue', 'history'], true) ? $requestedScope : 'mine');
 
         $query = Timesheet::query()
-            ->with(['user:id,name', 'project:id,code,name', 'task:id,code,title', 'approver:id,name'])
+            ->with(['user:id,name,hourly_rate', 'project:id,code,name', 'task:id,code,title', 'approver:id,name'])
             ->when($scope === 'mine', fn ($q) => $q->where('user_id', $user->id))
             ->when($scope === 'queue', function ($q) use ($user) {
                 $q->where('status', Timesheet::STATUS_SUBMITTED);
+
+                if ($user->isPm()) {
+                    $q->whereHas('project', fn ($project) => $project->where('manager_id', $user->id));
+                }
+            })
+            ->when($scope === 'history', function ($q) use ($user) {
+                $q->where('status', Timesheet::STATUS_APPROVED);
 
                 if ($user->isPm()) {
                     $q->whereHas('project', fn ($project) => $project->where('manager_id', $user->id));
@@ -79,14 +90,18 @@ class TimesheetController extends Controller
             $cost += (float) ($entry->cost_snapshot ?? 0);
         });
 
-        return $this->respond(TimesheetResource::collection($entries), $scope === 'queue'
-            ? 'Antrean persetujuan timesheet.'
-            : 'Timesheet pribadi.', [
-                'scope' => $scope,
-                'summary' => $summary,
-                'approved_cost' => round($cost, 2),
-                'total_entries' => $entries->count(),
-            ]);
+        $message = match ($scope) {
+            'queue' => 'Antrean persetujuan timesheet.',
+            'history' => 'Riwayat timesheet approved.',
+            default => 'Timesheet pribadi.',
+        };
+
+        return $this->respond(TimesheetResource::collection($entries), $message, [
+            'scope' => $scope,
+            'summary' => $summary,
+            'approved_cost' => round($cost, 2),
+            'total_entries' => $entries->count(),
+        ]);
     }
 
     /** POST /api/v1/timesheets — create a draft or submit directly (FR-16). */

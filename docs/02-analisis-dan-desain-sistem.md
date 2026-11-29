@@ -96,7 +96,7 @@ erDiagram
 | Border | `#E4E8F0` | Hairline kartu & tabel |
 | Aksen | `#4F46E5` | Aksi utama, nav aktif, data series |
 | Semantik | Emerald `#10B981`, Amber `#F59E0B`, Rose `#EF4444` | Optimal / At Risk / Over-Allocated |
-| Tipografi | Geist + Geist Mono (self-host), tabular numerals | Angka jam & rupiah sejajar |
+| Tipografi | Schibsted Grotesk + Spline Sans Mono (self-host), tabular numerals | Angka jam & rupiah sejajar |
 | Densitas | Tinggi, 12–13 px untuk data, 10 px label | Dashboard & matriks |
 
 Signature interaction: **matriks kapasitas panas** + drawer alokasi yang menampilkan proyeksi Capacity Guard secara langsung (per minggu, kelebihan jam, kandidat pengganti).
@@ -110,7 +110,7 @@ Signature interaction: **matriks kapasitas panas** + drawer alokasi yang menampi
 | 03 Projects & Milestone Detail | `/projects`, `/projects/:id` | Daftar + detail, linimasa milestone, roster |
 | 04 Task Kanban Board | `/projects/:id/board` | 4 kolom, drag & drop, drawer detail |
 | 05 Resource Capacity & Guard Matrix | `/capacity` | Matriks heat + drawer guard real-time |
-| 06 Timesheet & Approval Queue | `/timesheets` | Tab log pribadi & antrean approval |
+| 06 Timesheet & Approval Queue | `/timesheets` | Tab log pribadi, antrean approval, riwayat approved |
 | — (diperlukan FR-04/05/20) | `/master`, `/audit` | Master data eksekutif & audit trail |
 
 Cakupan tambahan di luar 6 mockup sengaja dibuat karena FR-04, FR-05, dan FR-20 menuntut layar pengelolaan pengguna serta pembacaan audit log.

@@ -71,7 +71,7 @@
 | Laravel 11 | Laravel 12 | Laravel 11 sudah EOL dan ditolak Composer karena advisory keamanan; kontrak & struktur tetap sama |
 | 6 mockup | 8 layar (tambah `/master` & `/audit`) | FR-04, FR-05, FR-20 menuntut layar pengelolaan pengguna dan pembacaan audit |
 | 26 endpoint | 29 route | Tambahan `POST/PATCH /departments` (FR-04) dan `PATCH /timesheets/{id}` (FR-16 revisi entri) |
-| Font dari Figma/CDN | Geist & Geist Mono self-host | Demo harus berjalan offline (RSK-09) |
+| Font dari Figma/CDN | Schibsted Grotesk & Spline Sans Mono self-host | Demo harus berjalan offline (RSK-09) |
 | Grafik library eksternal | Chart SVG/CSS buatan sendiri | Ukuran bundle kecil, tanpa ketergantungan CDN |
 
 Semua deviasi dicatat, tidak ada yang mengubah ruang lingkup atau aturan bisnis dari laporan.

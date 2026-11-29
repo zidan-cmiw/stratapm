@@ -216,6 +216,16 @@
     animation: fade-in 180ms ease-out both;
   }
 
+  .bar-enter {
+    transform-origin: bottom;
+    animation: bar-rise 420ms var(--ease-out) both;
+  }
+
+  .bar-grow {
+    transform-origin: left;
+    animation: bar-grow 420ms var(--ease-out) both;
+  }
+
   .toast-in {
     animation: toast-in 200ms var(--ease-out) both;
   }
@@ -286,6 +296,28 @@
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bar-rise {
+  from {
+    transform: scaleY(0.05);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0.05);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
   }
 }
 

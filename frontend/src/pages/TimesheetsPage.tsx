@@ -5,6 +5,7 @@ import {
   CircleSlash,
   Clock3,
   FilePlus2,
+  History,
   Inbox,
   ListChecks,
   Pencil,
@@ -24,7 +25,7 @@ import { Field, FormGrid, Input, Select, Textarea } from '../components/ui/form'
 import { Modal } from '../components/ui/overlay'
 import { TimesheetPill } from '../components/StatusPills'
 
-type Tab = 'mine' | 'queue'
+type Tab = 'mine' | 'queue' | 'history'
 
 const EMPTY_SUMMARY: Record<string, TimesheetSummaryBucket> = {
   draft: { entries: 0, hours: 0 },
@@ -57,10 +58,16 @@ export function TimesheetsPage() {
     [canApprove],
   )
 
+  const historyQuery = useQuery<Timesheet[]>(
+    () => (canApprove ? api.get<Timesheet[]>('/timesheets', { scope: 'history', limit: 100 }) : Promise.resolve([])),
+    [canApprove],
+  )
+
   const summary = mineQuery.data?.summary ?? EMPTY_SUMMARY
 
   const queueCount = queueQuery.data?.length ?? 0
   const mine = useMemo(() => mineQuery.data?.items ?? [], [mineQuery.data])
+  const history = historyQuery.data ?? []
 
   async function submitEntry(entry: Timesheet) {
     setBusyId(entry.id)
@@ -112,20 +119,33 @@ export function TimesheetsPage() {
             Log saya
           </button>
           {canApprove && (
-            <button
-              type="button"
-              onClick={() => setTab('queue')}
-              className={cx(
-                'flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-sm font-medium transition',
-                tab === 'queue' ? 'bg-shell-900 text-white' : 'text-ink-500 hover:text-ink-900',
-              )}
-            >
-              <Inbox className="size-3.5" strokeWidth={2} />
-              Antrean approval
-              <span className={cx('rounded px-1 text-2xs tabular-nums', tab === 'queue' ? 'bg-white/15 text-white' : 'bg-canvas text-ink-500')}>
-                {queueCount}
-              </span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setTab('queue')}
+                className={cx(
+                  'flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-sm font-medium transition',
+                  tab === 'queue' ? 'bg-shell-900 text-white' : 'text-ink-500 hover:text-ink-900',
+                )}
+              >
+                <Inbox className="size-3.5" strokeWidth={2} />
+                Antrean approval
+                <span className={cx('rounded px-1 text-2xs tabular-nums', tab === 'queue' ? 'bg-white/15 text-white' : 'bg-canvas text-ink-500')}>
+                  {queueCount}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('history')}
+                className={cx(
+                  'flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-sm font-medium transition',
+                  tab === 'history' ? 'bg-shell-900 text-white' : 'text-ink-500 hover:text-ink-900',
+                )}
+              >
+                <History className="size-3.5" strokeWidth={2} />
+                Riwayat approved
+              </button>
+            </>
           )}
         </div>
 
@@ -139,7 +159,12 @@ export function TimesheetsPage() {
               aria-label="Filter bulan"
             />
           )}
-          <Button variant="ghost" size="sm" icon={RefreshCw} onClick={() => (tab === 'mine' ? mineQuery.reload() : queueQuery.reload())}>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={RefreshCw}
+            onClick={() => (tab === 'mine' ? mineQuery.reload() : tab === 'queue' ? queueQuery.reload() : historyQuery.reload())}
+          >
             Segarkan
           </Button>
           <Button variant="primary" size="sm" icon={FilePlus2} onClick={() => setShowLog(true)}>
@@ -239,6 +264,8 @@ export function TimesheetsPage() {
             )}
           </Panel>
         </>
+      ) : tab === 'history' ? (
+        <ApprovedHistory items={history} loading={historyQuery.loading} />
       ) : (
         <Panel className="overflow-hidden">
           <PanelHeader
@@ -273,7 +300,8 @@ export function TimesheetsPage() {
                       </div>
                       <p className="mt-0.5 truncate text-sm text-ink-600">{entry.task?.title ?? '—'}</p>
                       <p className="mt-1 text-xs text-ink-400">
-                        {formatDateLong(entry.work_date)} · {formatHours(entry.hours_logged, false)} jam
+                        {formatDateLong(entry.work_date)} · {formatHours(entry.hours_logged, false)} jam · cost impact{' '}
+                        <span className="tabular-nums text-ink-600">{formatIDR(entry.projected_cost ?? 0)}</span>
                         {entry.work_notes ? ` · “${entry.work_notes}”` : ''}
                       </p>
                     </div>
@@ -503,6 +531,68 @@ function LogTimesheetModal({
         )}
       </div>
     </Modal>
+  )
+}
+
+function ApprovedHistory({ items, loading }: { items: Timesheet[]; loading: boolean }) {
+  return (
+    <Panel className="overflow-hidden">
+      <PanelHeader
+        title="Approved History"
+        description="Entri yang sudah dikunci lewat DB transaction — cost snapshot tidak berubah walau tarif engineer diperbarui."
+        meta={<Badge tone="ok" dot>{items.length} entri</Badge>}
+      />
+      {loading && items.length === 0 ? (
+        <div className="space-y-2 p-4">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <SkeletonBlock key={index} className="h-11 w-full" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <EmptyState icon={Check} title="Belum ada entri approved" description="Setujui timesheet dari antrean untuk melihat riwayatnya di sini." />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-line bg-surface-muted/50">
+                {['Engineer', 'Proyek & task', 'Tanggal', 'Jam', 'Cost impact', 'Disetujui'].map((header) => (
+                  <th key={header} className="whitespace-nowrap px-3 py-2 text-2xs font-medium uppercase tracking-[0.08em] text-ink-400">
+                    {header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line/70">
+              {items.map((entry) => (
+                <tr key={entry.id} className="row-hover">
+                  <td className="px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <Avatar name={entry.user?.name ?? 'Engineer'} size="xs" />
+                      <span className="truncate text-sm font-medium text-ink-800">{entry.user?.name}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <p className="truncate text-sm text-ink-800">
+                      <span className="font-mono text-2xs text-ink-400">{entry.project?.code}</span> {entry.task?.title}
+                    </p>
+                    <p className="font-mono text-2xs text-ink-400">{entry.task?.code}</p>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-500">{formatDateShort(entry.work_date)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-700">{formatHours(entry.hours_logged, false)} j</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-700">
+                    {formatIDR(entry.cost_snapshot ?? entry.projected_cost ?? 0)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-500">
+                    {entry.approver?.name ?? '—'}
+                    <span className="block text-2xs text-ink-400">{entry.approved_at ? formatDateShort(entry.approved_at) : ''}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
   )
 }
 

@@ -86,6 +86,7 @@ class BurnRateService
                 'code' => $project->code,
                 'name' => $project->name,
                 'client_name' => $project->client_name,
+                'manager_name' => $project->manager?->name,
                 'status' => $project->status,
                 'start_date' => $project->start_date->toDateString(),
                 'end_date' => $project->end_date->toDateString(),
@@ -145,7 +146,7 @@ class BurnRateService
     /** Portfolio KPIs for the executive dashboard. */
     public function portfolio(): array
     {
-        $projects = Project::query()->orderBy('code')->get();
+        $projects = Project::query()->with('manager:id,name')->orderBy('code')->get();
         $summaries = $this->summariesFor($projects);
 
         $budgetHours = array_sum(array_column($summaries, 'budget_hours'));

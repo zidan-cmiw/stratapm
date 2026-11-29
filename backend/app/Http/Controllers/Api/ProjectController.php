@@ -99,17 +99,30 @@ class ProjectController extends Controller
             $milestone->completion_pct = $total > 0 ? round(($done / $total) * 100, 1) : 0;
         });
 
-        $project->roster = $this->capacityGuard->projectRoster($project)->map(fn ($allocation) => [
-            'allocation_id' => $allocation->id,
-            'user_id' => $allocation->user_id,
-            'name' => $allocation->user?->name,
-            'initials' => $allocation->user?->initials,
-            'department' => $allocation->user?->department?->name,
-            'allocated_hours_per_week' => (float) $allocation->allocated_hours_per_week,
-            'start_date' => $allocation->start_date->toDateString(),
-            'end_date' => $allocation->end_date->toDateString(),
-            'is_override' => $allocation->is_override,
-        ])->values()->all();
+        $roster = $this->capacityGuard->projectRoster($project);
+        $loads = $this->capacityGuard->currentWeekLoads($roster->pluck('user_id')->all());
+
+        $project->roster = $roster->map(function ($allocation) use ($loads) {
+            $capacity = (float) ($allocation->user?->weekly_capacity_hours ?? 40);
+            $total = $loads[$allocation->user_id] ?? (float) $allocation->allocated_hours_per_week;
+            $utilisation = $capacity > 0 ? round(($total / $capacity) * 100, 1) : 0.0;
+
+            return [
+                'allocation_id' => $allocation->id,
+                'user_id' => $allocation->user_id,
+                'name' => $allocation->user?->name,
+                'initials' => $allocation->user?->initials,
+                'department' => $allocation->user?->department?->name,
+                'allocated_hours_per_week' => (float) $allocation->allocated_hours_per_week,
+                'total_allocated_hours' => round($total, 2),
+                'weekly_capacity_hours' => $capacity,
+                'utilisation' => $utilisation,
+                'status' => $utilisation > 100 ? 'over_allocated' : ($utilisation >= 70 ? 'optimal' : 'under_utilized'),
+                'start_date' => $allocation->start_date->toDateString(),
+                'end_date' => $allocation->end_date->toDateString(),
+                'is_override' => $allocation->is_override,
+            ];
+        })->values()->all();
 
         $project->task_counts = Task::query()
             ->where('project_id', $project->id)

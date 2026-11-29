@@ -43,14 +43,56 @@ class DashboardController extends Controller
             ->limit(8)
             ->get();
 
+        // Portfolio KPIs follow the order of mockup 02: active projects, average team
+        // utilisation, portfolio burn rate and over-allocated staff.
+        $totals = $portfolio['totals'];
+        $matrixSummary = $matrix['summary'];
+        $attention = $this->capacityGuard->attentionList(3);
+
         return $this->respond([
-            'kpis' => $portfolio['kpis'],
-            'totals' => $portfolio['totals'],
+            'kpis' => [
+                [
+                    'key' => 'active_projects',
+                    'label' => 'Proyek Aktif',
+                    'value' => $totals['active_projects'],
+                    'unit' => 'proyek',
+                    'hint' => $totals['on_track'].' On Track · '.$totals['at_risk'].' At Risk · '.$totals['over_budget'].' Over Budget',
+                ],
+                [
+                    'key' => 'avg_utilization',
+                    'label' => 'Utilisasi Tim',
+                    'value' => $matrixSummary['avg_utilisation'],
+                    'unit' => '%',
+                    'hint' => number_format($matrixSummary['allocated_hours'], 0, ',', '.').' jam dari '
+                        .number_format($matrixSummary['capacity_hours'], 0, ',', '.').' jam kapasitas 4 minggu',
+                ],
+                [
+                    'key' => 'cost_burn',
+                    'label' => 'Portfolio Burn Rate',
+                    'value' => $totals['cost_burn_pct'],
+                    'unit' => '%',
+                    'hint' => 'Rp '.number_format($totals['actual_cost'], 0, ',', '.').' dari Rp '
+                        .number_format($totals['budget_amount'], 0, ',', '.').' (kurva jam '
+                        .number_format($totals['hours_burn_pct'], 1, ',', '.').'%)',
+                ],
+                [
+                    'key' => 'over_allocated_staff',
+                    'label' => 'Engineer Over-Allocated',
+                    'value' => $matrixSummary['over_allocated_engineers'],
+                    'unit' => 'orang',
+                    'hint' => $attention === []
+                        ? 'Semua engineer dalam kapasitas'
+                        : collect($attention)->map(fn (array $item) => $item['name'].' ('
+                            .number_format($item['peak_utilisation'], 0, ',', '.').'%)')->join(' · '),
+                ],
+            ],
+            'totals' => $totals,
             'projects' => $portfolio['projects'],
             'capacity' => [
                 'weeks' => $matrix['weeks'],
                 'alerts' => $matrix['alerts'],
-                'summary' => $matrix['summary'],
+                'summary' => $matrixSummary,
+                'attention' => $attention,
             ],
             'trend' => $this->weeklyTrend(6),
             'recent_audit' => AuditLogResource::collection($audit),

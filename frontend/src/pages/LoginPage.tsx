@@ -33,15 +33,15 @@ const DEMO_PASSWORD = 'Stratapm2026'
 const MECHANISMS = [
   {
     title: 'Capacity Guard Engine',
-    body: 'Setiap alokasi divalidasi saat ditulis. Jika melewati 100% kapasitas mingguan, sistem mengembalikan kelebihan jam dan engineer pengganti yang masih longgar.',
+    body: 'Deteksi otomatis beban kerja > 100% (40 jam/minggu) beserta selisih jam dan rekomendasi engineer pengganti.',
   },
   {
-    title: 'Approved-only Burn Rate',
-    body: 'Jam dan biaya aktual hanya dihitung dari timesheet berstatus approved, dengan cost snapshot dikunci pada saat persetujuan.',
+    title: 'Real-Time Burn Rate Analytics',
+    body: 'Perbandingan langsung jam dan biaya aktual terhadap anggaran proyek — hanya dari timesheet yang sudah tervalidasi.',
   },
   {
-    title: 'Immutable Audit Trail',
-    body: 'Override over-allocation dan keputusan approve/reject tersimpan dalam transaksi yang sama — append-only, tanpa endpoint ubah atau hapus.',
+    title: 'Audit-Ready Timesheet Approval',
+    body: 'Alur persetujuan berjenjang dengan alasan penolakan wajib dan Immutable Audit Log berbasis JSONB.',
   },
 ]
 
@@ -118,7 +118,7 @@ export function LoginPage() {
             dengan satu alur kerja yang dapat diaudit.
           </p>
 
-          <dl className="mt-10 grid gap-x-7 gap-y-6 border-t border-white/12 pt-6 sm:grid-cols-3">
+          <dl className="mt-9 grid gap-x-7 gap-y-6 border-t border-white/12 pt-6 sm:grid-cols-3">
             {MECHANISMS.map((item) => (
               <div key={item.title}>
                 <dt className="text-sm font-semibold tracking-[-0.01em] text-white">{item.title}</dt>
@@ -126,6 +126,30 @@ export function LoginPage() {
               </div>
             ))}
           </dl>
+
+          <div className="mt-8 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-2xs font-semibold uppercase tracking-[0.14em] text-shell-muted">
+                Live portfolio snapshot · dataset demo
+              </p>
+              <span className="flex items-center gap-1.5 rounded border border-ok-400/40 bg-ok-500/15 px-1.5 py-0.5 text-2xs font-medium text-ok-200">
+                <span className="size-1 rounded-full bg-ok-300" aria-hidden="true" />
+                Guard aktif
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              {[
+                { label: 'Utilisasi rata-rata', value: '85,8%' },
+                { label: 'Proyek aktif', value: '5 proyek' },
+                { label: 'Engineer over-allocated', value: '2 orang' },
+              ].map((metric) => (
+                <div key={metric.label}>
+                  <p className="text-2xs text-shell-muted/80">{metric.label}</p>
+                  <p className="mt-0.5 text-md font-semibold tabular-nums text-white">{metric.value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
         <footer className="relative mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 text-2xs uppercase tracking-[0.12em] text-shell-muted/80">
@@ -225,7 +249,9 @@ export function LoginPage() {
           <div className="mt-7">
             <div className="mb-3 flex items-center gap-2">
               <span className="h-px flex-1 bg-line" aria-hidden="true" />
-              <span className="text-2xs font-medium uppercase tracking-[0.12em] text-ink-400">Akun demo</span>
+              <span className="text-2xs font-medium uppercase tracking-[0.12em] text-ink-400">
+                Profil akses RBAC · demo seed
+              </span>
               <span className="h-px flex-1 bg-line" aria-hidden="true" />
             </div>
 
@@ -258,6 +284,7 @@ export function LoginPage() {
                         </Badge>
                       </span>
                       <span className="mt-0.5 block truncate font-mono text-xs text-ink-400">{account.email}</span>
+                      <span className="mt-0.5 block truncate text-2xs text-ink-500">{account.focus}</span>
                     </span>
                     <span className="shrink-0 text-xs font-medium text-brand-600">
                       {pendingDemo === account.email ? 'Memeriksa…' : 'Gunakan'}
@@ -272,6 +299,10 @@ export function LoginPage() {
               Kata sandi semua akun demo: <span className="font-mono text-ink-600">{DEMO_PASSWORD}</span>
               <br />
               Data uji PT Nusantara Digital Solutions — bukan data klien nyata.
+            </p>
+
+            <p className="mt-5 text-center text-2xs leading-relaxed text-ink-300">
+              StrataPM v1.0 · Monorepo React 19 SPA + Laravel REST API + PostgreSQL 16
             </p>
           </div>
         </div>

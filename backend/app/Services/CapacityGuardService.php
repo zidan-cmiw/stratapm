@@ -259,6 +259,93 @@ class CapacityGuardService
     }
 
     /**
+     * Portfolio-level attention list for the dashboard: one card per over-allocated
+     * engineer, with the projects that caused it and one concrete reassignment suggestion
+     * (the same relief logic the Allocation Guard returns).
+     */
+    public function attentionList(int $limit = 3): array
+    {
+        $matrix = $this->capacityMatrix(4);
+        $rows = collect($matrix['rows'])->keyBy('user_id');
+
+        $byUser = [];
+        foreach ($matrix['alerts'] as $alert) {
+            $byUser[$alert['user_id']][] = $alert;
+        }
+
+        $items = [];
+        foreach ($byUser as $userId => $alerts) {
+            $row = $rows->get($userId);
+            if (! $row) {
+                continue;
+            }
+
+            usort($alerts, fn (array $a, array $b) => $b['utilisation'] <=> $a['utilisation']);
+            $worst = $alerts[0];
+            $worstCell = collect($row['weeks'])->firstWhere('week_start', $worst['week_start']);
+
+            $projects = collect($worstCell['projects'] ?? [])
+                ->map(fn (array $project) => [
+                    'code' => $project['code'],
+                    'name' => $project['name'],
+                    'hours' => (float) $project['hours'],
+                ])
+                ->values()
+                ->all();
+
+            $engineer = User::find($userId);
+            $suggestion = null;
+            if ($engineer) {
+                $candidates = $this->availablePeers($engineer, (float) $worst['excess_hours'], $worst['week_start'], 1);
+                $suggestion = $candidates[0] ?? null;
+            }
+
+            $items[] = [
+                'user_id' => $userId,
+                'name' => $row['name'],
+                'department' => $row['department']['name'] ?? null,
+                'capacity_hours' => (float) $row['weekly_capacity_hours'],
+                'peak_hours' => (float) $worst['hours'],
+                'peak_utilisation' => (float) $worst['utilisation'],
+                'excess_hours' => (float) $worst['excess_hours'],
+                'weeks_over' => count($alerts),
+                'week_start' => $worst['week_start'],
+                'projects' => $projects,
+                'suggestion' => $suggestion ? [
+                    'user_id' => $suggestion['user_id'],
+                    'name' => $suggestion['name'],
+                    'available_hours' => $suggestion['available_hours'],
+                    'same_department' => $suggestion['same_department'],
+                ] : null,
+            ];
+        }
+
+        usort($items, fn (array $a, array $b) => $b['excess_hours'] <=> $a['excess_hours']);
+
+        return array_slice($items, 0, $limit);
+    }
+
+    /** Total allocations per engineer for the current Monday-based week. */
+    public function currentWeekLoads(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        $week = $this->weekDescriptor(CarbonImmutable::now()->startOfWeek(CarbonInterface::MONDAY));
+
+        return ResourceAllocation::query()
+            ->selectRaw('user_id, SUM(allocated_hours_per_week) as total_hours')
+            ->whereIn('user_id', $userIds)
+            ->whereDate('start_date', '<=', $week['end'])
+            ->whereDate('end_date', '>=', $week['start'])
+            ->groupBy('user_id')
+            ->pluck('total_hours', 'user_id')
+            ->map(fn ($hours) => (float) $hours)
+            ->all();
+    }
+
+    /**
      * Engineers with spare capacity in the given week, best first. Same-department peers
      * are preferred, but a peer from another department is offered when the department has
      * nobody free — an engineer on leave is still a valid place to move work to.

@@ -19,6 +19,7 @@ import type { BoardPayload, Project, Task, TaskPriority, TaskStatus } from '../l
 import {
   formatDateShort,
   formatHours,
+  formatPercent,
   PRIORITY_LABEL,
   TASK_STATUS_LABEL,
   TASK_STATUS_ORDER,
@@ -171,6 +172,13 @@ export function BoardPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {project.data?.burn && (
+            <span className="hidden text-xs tabular-nums text-ink-500 sm:inline">
+              Progres <span className="font-semibold text-ink-800">{formatPercent(project.data.burn.progress_pct, 0)}</span>
+              {' · '}
+              {formatHours(project.data.burn.approved_hours, false)} / {formatHours(project.data.budget_hours, false)} j
+            </span>
+          )}
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-400" />
             <input
@@ -251,6 +259,17 @@ export function BoardPage() {
             Reset filter
           </button>
         )}
+
+        <span className="ml-auto hidden text-xs text-ink-400 sm:inline">
+          Menampilkan {TASK_STATUS_ORDER.reduce((total, status) => total + filtered[status].length, 0)} task
+          {milestoneFilter
+            ? ` · ${(() => {
+                const milestone = milestones.find((item) => String(item.id) === milestoneFilter)
+                if (!milestone) return 'milestone terpilih'
+                return `M${milestones.findIndex((item) => item.id === milestone.id) + 1}: ${formatPercent(milestone.completion_pct ?? 0, 0)} selesai`
+              })()}`
+            : ''}
+        </span>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-4">
@@ -315,9 +334,24 @@ export function BoardPage() {
                       <button type="button" onClick={() => setActiveTask(task)} className="block w-full text-left">
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="font-mono text-2xs text-ink-400">{task.code}</span>
-                          <PriorityPill priority={task.priority} />
+                          {task.status === 'done' ? (
+                            <Badge tone="ok" dot>
+                              Verified
+                            </Badge>
+                          ) : (
+                            <PriorityPill priority={task.priority} />
+                          )}
                         </div>
                         <p className="mt-1.5 line-clamp-2 text-md font-medium leading-snug text-ink-900">{task.title}</p>
+
+                        {task.milestone && (
+                          <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded border border-brand-100 bg-brand-50 px-1.5 py-0.5 text-2xs font-medium text-brand-700">
+                            <span className="font-mono">
+                              M{milestones.findIndex((m) => m.id === task.milestone_id) + 1}
+                            </span>
+                            <span className="truncate">{task.milestone.title.replace(/^M\d+\s*[—–-]\s*/i, '')}</span>
+                          </span>
+                        )}
 
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span className="flex min-w-0 items-center gap-1.5">
@@ -350,7 +384,7 @@ export function BoardPage() {
                             <span>
                               {formatHours(task.logged_hours, false)} / {formatHours(task.estimated_hours, false)} j
                             </span>
-                            <span>{task.milestone ? `M${milestones.findIndex((m) => m.id === task.milestone_id) + 1}` : '—'}</span>
+                            <span>{formatPercent(task.estimated_hours > 0 ? (task.logged_hours / task.estimated_hours) * 100 : 0, 0)}</span>
                           </div>
                           <ProgressBar
                             value={task.estimated_hours > 0 ? (task.logged_hours / task.estimated_hours) * 100 : 0}

@@ -50,7 +50,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/auth/login \
 | --- | --- | --- | --- | --- |
 | 8 | GET | `/projects` | Semua (difilter RBAC) | Filter `?status=&health=&q=`. Setiap baris membawa `burn` (jam/biaya approved, progres, health) |
 | 9 | POST | `/projects` | Executive, PM | `code` opsional (otomatis `PRJ-XXX`), budget jam & biaya, tanggal |
-| 10 | GET | `/projects/{id}` | Terkait proyek / Exec | Detail + milestone (completion %) + roster + ringkasan burn |
+| 10 | GET | `/projects/{id}` | Terkait proyek / Exec | Detail + milestone (completion %) + roster (alokasi proyek, beban lintas proyek, status kapasitas) + ringkasan burn |
 | 11 | PUT | `/projects/{id}` | Executive, PM | Ubah anggaran/jadwal/status; menulis audit `project.updated` |
 | 12 | POST | `/projects/{id}/milestones` | Executive, PM | Tambah milestone |
 | 13 | PATCH | `/milestones/{id}` | Executive, PM | Ubah milestone/status |
@@ -95,7 +95,7 @@ Contoh guard yang ditolak (TC-09 laporan):
 
 | # | Method | Endpoint | Peran | Keterangan |
 | --- | --- | --- | --- | --- |
-| 20 | GET | `/timesheets` | Semua | `?scope=mine|queue`; `meta.summary` berisi jam per status |
+| 20 | GET | `/timesheets` | Semua | `?scope=mine|queue|history`; `history` = entri approved untuk PM/Executive. `meta.summary` berisi jam per status, `projected_cost` (jam × tarif) tersedia bagi PM/Executive |
 | 21 | POST | `/timesheets` | Member, PM | `task_id`, `work_date`, `hours_logged` (0,5–16), `submit` opsional |
 | — | PATCH | `/timesheets/{id}` | Pemilik | Revisi entri draft/rejected |
 | 22 | POST | `/timesheets/{id}/submit` | Pemilik | draft/rejected → submitted + audit |
@@ -106,7 +106,7 @@ Contoh guard yang ditolak (TC-09 laporan):
 
 | # | Method | Endpoint | Peran | Keterangan |
 | --- | --- | --- | --- | --- |
-| 25 | GET | `/dashboard/executive` | Executive, PM | 4 KPI, `totals`, `projects` (burn per proyek), `capacity.alerts`, `trend` 6 minggu, `recent_audit`. `?export=csv` → unduhan CSV |
+| 25 | GET | `/dashboard/executive` | Executive, PM | 4 KPI (proyek aktif, utilisasi tim, portfolio burn, engineer over-allocated), `totals`, `projects` (burn per proyek + PM), `capacity.alerts`, `capacity.attention` (proyek penyebab + saran pengalihan), `trend` 6 minggu, `recent_audit`. `?export=csv` → unduhan CSV |
 | 26 | GET | `/audit-logs` | Executive, PM | Paginasi `?page=&per_page=&action=&entity_type=&q=`. **Tidak ada** endpoint PUT/PATCH/DELETE |
 
 ---

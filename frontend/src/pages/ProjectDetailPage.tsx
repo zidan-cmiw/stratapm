@@ -12,7 +12,9 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Timer,
   Users2,
+  Wand2,
 } from 'lucide-react'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { useQuery } from '../lib/useQuery'
@@ -20,7 +22,9 @@ import { useAuth } from '../lib/auth'
 import { useToast } from '../lib/toast'
 import type { Milestone, Project, ProjectStatus } from '../lib/types'
 import {
+  daysUntil,
   formatDate,
+  formatDateShort,
   formatHours,
   formatIDR,
   formatPercent,
@@ -96,6 +100,9 @@ export function ProjectDetailPage() {
               <Button variant="secondary" size="sm" icon={Plus} onClick={() => setShowMilestone(true)}>
                 Milestone
               </Button>
+              <Button variant="secondary" size="sm" icon={Wand2} onClick={() => navigate('/capacity')}>
+                Alokasi resource
+              </Button>
             </>
           )}
           <Button variant="primary" size="sm" iconRight={ArrowRight} onClick={() => navigate(`/projects/${data.id}/board`)}>
@@ -126,6 +133,14 @@ export function ProjectDetailPage() {
               <span className="flex items-center gap-1.5">
                 <Gauge className="size-3.5 text-ink-400" strokeWidth={1.8} />
                 {roster.length} engineer dialokasikan
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Timer className="size-3.5 text-ink-400" strokeWidth={1.8} />
+                {(() => {
+                  const remaining = daysUntil(data.end_date)
+                  if (remaining === null) return '—'
+                  return remaining >= 0 ? `${remaining} hari tersisa` : `lewat ${Math.abs(remaining)} hari`
+                })()}
               </span>
             </div>
           </div>
@@ -256,6 +271,20 @@ export function ProjectDetailPage() {
                   height={5}
                   marker={burn?.progress_pct}
                 />
+                <p className="mt-1 text-2xs text-ink-400">
+                  Deviasi burn vs progres:{' '}
+                  <span
+                    className={cx(
+                      'font-medium tabular-nums',
+                      (burn?.hours_burn_pct ?? 0) - (burn?.progress_pct ?? 0) > 10 ? 'text-bad-700' : 'text-ink-600',
+                    )}
+                  >
+                    {(() => {
+                      const deviation = (burn?.hours_burn_pct ?? 0) - (burn?.progress_pct ?? 0)
+                      return `${deviation >= 0 ? '+' : ''}${deviation.toFixed(1)}%`
+                    })()}
+                  </span>
+                </p>
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs text-ink-400">
@@ -306,32 +335,72 @@ export function ProjectDetailPage() {
             </ul>
           </Panel>
 
-          <Panel>
+          <Panel className="overflow-hidden">
             <PanelHeader
-              title="Roster Terallocated"
-              description="Jam per minggu yang dialokasikan ke proyek ini"
+              title="Allocated Team Roster"
+              description={`Total komitmen proyek ini: ${formatHours(roster.reduce((total, member) => total + member.allocated_hours_per_week, 0), false)} jam/minggu dari ${roster.length} engineer`}
               meta={<Badge tone="neutral">{roster.length} orang</Badge>}
+              actions={
+                canManage ? (
+                  <Button variant="soft" size="sm" icon={Plus} onClick={() => navigate('/capacity')}>
+                    Alokasi resource
+                  </Button>
+                ) : undefined
+              }
             />
             {roster.length === 0 ? (
               <EmptyState icon={Users2} title="Belum ada alokasi" description="Alokasikan engineer dari halaman Kapasitas untuk memulai." compact />
             ) : (
-              <ul className="divide-y divide-line/70">
-                {roster.map((member) => (
-                  <li key={member.allocation_id} className="flex items-center gap-2.5 px-4 py-2.5">
-                    <Avatar name={member.name} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink-800">{member.name}</p>
-                      <p className="truncate text-xs text-ink-400">{member.department ?? '—'}</p>
-                    </div>
-                    {member.is_override && (
-                      <Tip label="Alokasi disetujui meski melewati kapasitas">
-                        <Badge tone="warn">override</Badge>
-                      </Tip>
-                    )}
-                    <span className="text-sm font-medium tabular-nums text-ink-800">{formatHours(member.allocated_hours_per_week, false)} j</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-line bg-surface-muted/50">
+                      {['Engineer', 'Peran di proyek', 'Alokasi', 'Total beban', 'Periode'].map((header) => (
+                        <th
+                          key={header}
+                          className="whitespace-nowrap px-3 py-2 text-2xs font-medium uppercase tracking-[0.08em] text-ink-400"
+                        >
+                          {header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line/70">
+                    {roster.map((member) => (
+                      <tr key={member.allocation_id} className="row-hover">
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <Avatar name={member.name} size="xs" />
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-ink-800">{member.name}</p>
+                              {member.is_override && (
+                                <Tip label="Alokasi disetujui meski melewati kapasitas">
+                                  <Badge tone="warn">override</Badge>
+                                </Tip>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-xs text-ink-500">{member.department ?? '—'}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-700">
+                          {formatHours(member.allocated_hours_per_week, false)} j
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          <span className="flex items-center gap-1.5 text-sm tabular-nums text-ink-700">
+                            {formatHours(member.total_allocated_hours, false)} / {formatHours(member.weekly_capacity_hours, false)} j
+                            <Badge tone={member.status === 'over_allocated' ? 'bad' : member.status === 'optimal' ? 'ok' : 'neutral'}>
+                              {formatPercent(member.utilisation, 0)}
+                            </Badge>
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-ink-500">
+                          {formatDateShort(member.start_date)} – {formatDateShort(member.end_date)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Panel>
         </div>

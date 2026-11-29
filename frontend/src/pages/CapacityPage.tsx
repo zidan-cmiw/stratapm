@@ -41,6 +41,27 @@ interface GroupedAlert {
   maxExcess: number
 }
 
+/** Distinct projects across the visible weeks, keeping the highest weekly hours. */
+function projectChips(row: CapacityRow): Array<{ code: string; hours: number }> {
+  const map = new Map<string, { code: string; hours: number }>()
+  row.weeks.forEach((cell) => {
+    cell.projects.forEach((project) => {
+      const current = map.get(project.code)
+      map.set(project.code, {
+        code: project.code,
+        hours: Math.max(current?.hours ?? 0, project.hours),
+      })
+    })
+  })
+  return Array.from(map.values()).sort((a, b) => b.hours - a.hours)
+}
+
+/** Spare weekly capacity for the worst week of this engineer. */
+function freeHours(row: CapacityRow): number {
+  const peak = Math.max(0, ...row.weeks.map((week) => week.hours))
+  return Math.max(0, row.weekly_capacity_hours - peak)
+}
+
 function groupAlerts(alerts: CapacityMatrix['alerts']): GroupedAlert[] {
   const map = new Map<number, GroupedAlert>()
 
@@ -139,6 +160,19 @@ export function CapacityPage() {
   }
 
   const summary = matrix.data.summary
+  const currentWeekIndex = Math.max(0, matrix.data.weeks.findIndex((week) => week.is_current))
+  const currentWeekLabel = matrix.data.weeks[currentWeekIndex]?.label ?? 'minggu berjalan'
+
+  const weekHours = matrix.data.rows.reduce((total, row) => total + (row.weeks[currentWeekIndex]?.hours ?? 0), 0)
+  const weekCapacity = matrix.data.rows.reduce((total, row) => total + row.weekly_capacity_hours, 0)
+  const remainingCapacity = matrix.data.rows
+    .map((row) => ({
+      name: row.name,
+      free: Math.max(0, row.weekly_capacity_hours - (row.weeks[currentWeekIndex]?.hours ?? 0)),
+    }))
+    .filter((item) => item.free > 0)
+    .sort((a, b) => b.free - a.free)
+    .slice(0, 3)
 
   return (
     <div className="space-y-4">
@@ -201,6 +235,20 @@ export function CapacityPage() {
         ]}
       />
 
+      {matrix.data.summary.over_allocated_engineers > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-bad-100 bg-bad-50 px-4 py-3">
+          <CircleAlert className="size-4 shrink-0 text-bad-600" strokeWidth={2} />
+          <p className="min-w-0 flex-1 text-sm leading-snug text-bad-700">
+            <span className="font-semibold">Capacity Guard Alert:</span>{' '}
+            {matrix.data.summary.over_allocated_engineers} engineer melampaui 100% kapasitas mingguan pada{' '}
+            {currentWeekLabel}. Tinjau alokasi untuk mencegah burnout sprint.
+          </p>
+          <Badge tone="ok" dot>
+            Active guard
+          </Badge>
+        </div>
+      )}
+
       <Panel className="overflow-hidden">
         <PanelHeader
           title={isMember ? 'Kapasitas pribadi Anda' : 'Matriks Kapasitas Mingguan'}
@@ -248,6 +296,17 @@ export function CapacityPage() {
           }
         />
 
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line bg-surface-muted/40 px-4 py-2 text-2xs text-ink-500">
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ink-200" /> &lt; 50% under</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ok-300" /> 50–70%</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ok-500" /> 70–85% optimal</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-warn-500" /> 85–100% hampir penuh</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-bad-500" /> &gt; 100% over-allocated</span>
+          <span className="ml-auto hidden font-medium text-ink-600 sm:block">
+            Kapasitas standar {formatHours(40, false)} jam/minggu per engineer
+          </span>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse">
             <thead>
@@ -286,6 +345,27 @@ export function CapacityPage() {
                         <p className="truncate text-2xs text-ink-400">
                           {row.department?.name ?? '—'} · {formatHours(row.weekly_capacity_hours, false)} j/mgg
                         </p>
+                        <span className="mt-1 flex flex-wrap items-center gap-1">
+                          {projectChips(row)
+                            .slice(0, 3)
+                            .map((chip) => (
+                              <span
+                                key={chip.code}
+                                className="rounded border border-line bg-canvas px-1 py-0.5 font-mono text-2xs leading-none text-ink-500"
+                                title={`${chip.code} · ${formatHours(chip.hours, false)} jam/minggu`}
+                              >
+                                {chip.code} <span className="text-ink-400">({formatHours(chip.hours, false)}h)</span>
+                              </span>
+                            ))}
+                          {projectChips(row).length > 3 && (
+                            <span className="text-2xs text-ink-400">+{projectChips(row).length - 3}</span>
+                          )}
+                          {freeHours(row) > 0 && (
+                            <span className="rounded border border-ok-100 bg-ok-50 px-1 py-0.5 text-2xs leading-none font-medium text-ok-700">
+                              {formatHours(freeHours(row), false)}h tersedia
+                            </span>
+                          )}
+                        </span>
                       </div>
                       {canManage && (
                         <button
@@ -330,13 +410,19 @@ export function CapacityPage() {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line bg-surface-muted/50 px-4 py-2.5 text-xs text-ink-500">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ink-200" /> &lt; 50%</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ok-300" /> 50–70%</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ok-500" /> 70–85% optimal</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-warn-500" /> 85–100% hampir penuh</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-bad-500" /> &gt; 100% over-allocated</span>
-          <span className="ml-auto font-medium text-ink-600">Capacity Guard aktif pada setiap penulisan alokasi</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-t border-line bg-surface-muted/50 px-4 py-2.5 text-2xs text-ink-500">
+          <span className="tabular-nums">
+            Rata-rata utilisasi tim (minggu ini):{' '}
+            <span className="font-semibold text-ink-700">
+              {formatPercent(weekCapacity > 0 ? (weekHours / weekCapacity) * 100 : 0)}
+            </span>{' '}
+            ({formatHours(weekHours, false)} dari {formatHours(weekCapacity, false)} jam kapasitas)
+          </span>
+          <span className="tabular-nums">
+            Sisa kapasitas:{' '}
+            <span className="font-semibold text-ink-700">{formatHours(Math.max(0, weekCapacity - weekHours), false)}</span>
+            {remainingCapacity.length > 0 && ` (${remainingCapacity.map((item) => `${item.name.split(' ')[0]} ${formatHours(item.free, false)}h`).join(', ')})`}
+          </span>
         </div>
       </Panel>
 

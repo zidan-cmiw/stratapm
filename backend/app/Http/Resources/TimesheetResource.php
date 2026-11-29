@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Timesheet;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,6 +12,10 @@ class TimesheetResource extends JsonResource
     {
         $viewer = $request->user();
         $canSeeCost = $viewer?->canSeeRates() ?? false;
+        $rate = $this->relationLoaded('user') ? (float) ($this->user?->hourly_rate ?? 0) : 0.0;
+        $projectedCost = $this->status === Timesheet::STATUS_APPROVED
+            ? (float) ($this->cost_snapshot ?? 0)
+            : round((float) $this->hours_logged * $rate, 2);
 
         return [
             'id' => $this->id,
@@ -35,6 +40,7 @@ class TimesheetResource extends JsonResource
             'work_date' => $this->work_date?->toDateString(),
             'hours_logged' => (float) $this->hours_logged,
             'cost_snapshot' => $this->when($canSeeCost, fn () => $this->cost_snapshot !== null ? (float) $this->cost_snapshot : null),
+            'projected_cost' => $this->when($canSeeCost, fn () => $projectedCost),
             'status' => $this->status,
             'work_notes' => $this->work_notes,
             'rejection_note' => $this->rejection_note,

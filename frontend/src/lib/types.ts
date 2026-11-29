@@ -34,6 +34,7 @@ export interface BurnSummary {
   code: string
   name: string
   client_name: string
+  manager_name?: string | null
   status: ProjectStatus
   start_date: string
   end_date: string
@@ -75,6 +76,10 @@ export interface RosterMember {
   initials: string
   department: string | null
   allocated_hours_per_week: number
+  total_allocated_hours: number
+  weekly_capacity_hours: number
+  utilisation: number
+  status: CapacityBand
   start_date: string
   end_date: string
   is_override: boolean
@@ -171,6 +176,21 @@ export interface CapacityAlert {
   excess_hours: number
 }
 
+/** Portfolio attention card used by the dashboard (mockup 02 "Team Capacity Alerts"). */
+export interface CapacityAttention {
+  user_id: number
+  name: string
+  department: string | null
+  capacity_hours: number
+  peak_hours: number
+  peak_utilisation: number
+  excess_hours: number
+  weeks_over: number
+  week_start: string
+  projects: Array<{ code: string; name: string; hours: number }>
+  suggestion: { user_id: number; name: string; available_hours: number; same_department: boolean } | null
+}
+
 export interface CapacityMatrix {
   weeks: CapacityWeek[]
   rows: CapacityRow[]
@@ -247,6 +267,8 @@ export interface Timesheet {
   work_date: string
   hours_logged: number
   cost_snapshot?: number | null
+  /** hours × engineer rate; locked value for approved entries (PM/Executive only). */
+  projected_cost?: number | null
   status: TimesheetStatus
   work_notes: string | null
   rejection_note: string | null
@@ -309,6 +331,7 @@ export interface DashboardPayload {
     weeks: CapacityWeek[]
     alerts: CapacityAlert[]
     summary: CapacityMatrix['summary']
+    attention: CapacityAttention[]
   }
   trend: TrendPoint[]
   recent_audit: AuditLog[]

@@ -6,7 +6,7 @@ Dokumen ini mencatat keputusan visual yang **benar-benar dipakai** di `frontend/
 
 - **Mode permukaan:** Operate. Pengguna datang untuk menyelesaikan pekerjaan (alokasi, approval, audit), sehingga navigasi dan kontrol memakai konvensi web standar. Dunia visual hanya menyumbang **tipografi, palet, densitas, dan satu signature interaction**.
 - **Signature interaction:** matriks kapasitas mingguan — sel panas per minggu (jam + % + bar utilisasi) dan drawer alokasi yang memanggil Capacity Guard secara langsung, menampilkan proyeksi per minggu, kelebihan jam, serta kandidat engineer pengganti.
-- **Bukan bawaan kategori:** tidak ada kartu KPI generik berjajar empat dengan ikon+judul+teks; KPI dibentuk sebagai satu instrumen horizontal dengan satu metrik utama (cost burn) dan bilah anggaran bersama; tabel kesehatan memakai strip warna di tepi kiri, bukan kartu.
+- **Bukan bawaan kategori:** tidak ada kartu KPI generik berjajar empat dengan ikon+judul+teks; KPI dibentuk sebagai satu instrumen horizontal dengan satu metrik utama (portfolio burn rate) dan bilah anggaran bersama; tabel kesehatan memakai pil status, bukan kartu.
 
 ## Palet
 

@@ -1,129 +1,141 @@
 import { useMemo } from 'react'
 import { cx } from '../../lib/cx'
-import { formatHours, formatIDR, formatPercent } from '../../lib/format'
+import { formatHours, formatPercent } from '../../lib/format'
 import type { BurnSummary } from '../../lib/types'
 
-const TONE_FILL: Record<string, string> = {
-  on_track: 'bg-ok-500',
+const ACTUAL_TONE: Record<string, string> = {
+  on_track: 'bg-brand-500',
   at_risk: 'bg-warn-500',
   over_budget: 'bg-bad-500',
 }
 
-const TONE_TEXT: Record<string, string> = {
-  on_track: 'text-ok-700',
+const ACTUAL_TEXT: Record<string, string> = {
+  on_track: 'text-brand-700',
   at_risk: 'text-warn-700',
   over_budget: 'text-bad-700',
 }
 
+const TICKS = [120, 100, 75, 50, 25, 0]
+
 /**
- * Budget vs Actual burn per project. Bars are scaled to the worst burn so an overrun
- * visibly crosses the dashed 100% ceiling; the ink tick marks task progress, so
- * "burn leads progress" is readable without a legend lookup.
+ * Budget vs actual burn per project, drawn as grouped columns: budget ceiling, actual
+ * burn, task progress. That three-series shape is the one in mockup 02, so burn
+ * outrunning progress is visible without opening a table.
  */
 export function BurnChart({
   projects,
-  metric = 'hours',
   onSelect,
   activeCode,
 }: {
   projects: BurnSummary[]
-  metric?: 'hours' | 'cost'
   onSelect?: (project: BurnSummary) => void
   activeCode?: string | null
 }) {
   const rows = useMemo(() => [...projects].sort((a, b) => b.burn_rate_pct - a.burn_rate_pct), [projects])
-
-  const maxValue = Math.max(120, ...rows.map((project) => (metric === 'hours' ? project.hours_burn_pct : project.cost_burn_pct)))
-  const scaleMax = Math.ceil(maxValue / 20) * 20
-  const ceiling = (100 / scaleMax) * 100
+  const scaleMax = 120
+  const barArea = 208
 
   return (
-    <div className="px-4 pb-3 pt-3.5">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="meta-label">{metric === 'hours' ? 'Jam terpakai vs anggaran' : 'Biaya aktual vs anggaran'}</span>
-        <div className="flex items-center gap-3 text-2xs text-ink-400">
-          <span className="flex items-center gap-1">
-            <span className="h-0.5 w-3 bg-ink-900/50" /> progres task
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-px bg-ink-900/25" /> batas 100%
-          </span>
+    <div className="px-4 pb-4 pt-3.5">
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-3 text-2xs text-ink-500">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-[2px] bg-line-strong" aria-hidden="true" /> Budget 100%
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-[2px] bg-brand-500" aria-hidden="true" /> Actual burn
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-[2px] bg-ok-500" aria-hidden="true" /> Progres task
+        </span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <div className="grid min-w-[560px] grid-cols-[34px_minmax(0,1fr)] gap-x-2 gap-y-1">
+        <span />
+        <div className="flex gap-2 overflow-hidden">
+          {rows.map((project) => (
+            <span
+              key={`value-${project.project_id}`}
+              className={cx('min-w-0 flex-1 truncate text-center text-2xs font-semibold tabular-nums', ACTUAL_TEXT[project.health_status])}
+              title={`${project.name} · ${formatPercent(project.burn_rate_pct)}`}
+            >
+              {formatPercent(project.burn_rate_pct, 0)}
+            </span>
+          ))}
+        </div>
+
+        <div className="flex flex-col justify-between pb-1 text-2xs tabular-nums text-ink-300" style={{ height: barArea }} aria-hidden="true">
+          {TICKS.map((tick) => (
+            <span key={tick}>{tick}%</span>
+          ))}
+        </div>
+
+        <div className="relative" style={{ height: barArea }}>
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            {TICKS.map((tick) => (
+              <span
+                key={tick}
+                className={cx(
+                  'absolute inset-x-0 border-t',
+                  tick === 100 ? 'border-dashed border-ink-900/25' : tick === 0 ? 'border-line' : 'border-line/60',
+                )}
+                style={{ bottom: `${(tick / scaleMax) * 100}%` }}
+              />
+            ))}
+          </div>
+
+          <div className="relative flex h-full min-w-0 items-end gap-2">
+            {rows.map((project, index) => {
+              const actual = project.burn_rate_pct
+              const progress = project.progress_pct
+              const actualHeight = Math.min(100, (actual / scaleMax) * 100)
+              const progressHeight = Math.min(100, (progress / scaleMax) * 100)
+              const isActive = activeCode === project.code
+
+              return (
+                <button
+                  key={project.project_id}
+                  type="button"
+                  onClick={() => onSelect?.(project)}
+                  title={`${project.code} · burn ${formatPercent(actual)} · progres ${formatPercent(progress)} · ${formatHours(project.approved_hours, false)}/${formatHours(project.budget_hours, false)} jam`}
+                  aria-label={`${project.name}: burn ${formatPercent(actual)}, progres ${formatPercent(progress)}`}
+                  className={cx(
+                    'group flex h-full min-w-0 flex-1 items-end justify-center gap-1 rounded-md pb-1 transition-colors duration-150',
+                    onSelect && 'hover:bg-canvas/70',
+                    isActive && 'bg-brand-50/60',
+                  )}
+                >
+                  <span
+                    className="bar-enter w-[8px] rounded-t-[2px] bg-line-strong"
+                    style={{ height: `${(100 / scaleMax) * 100}%`, animationDelay: `${index * 45}ms` }}
+                  />
+                  <span
+                    className={cx('bar-enter w-[14px] rounded-t-[2px]', ACTUAL_TONE[project.health_status])}
+                    style={{ height: `${actualHeight}%`, animationDelay: `${index * 45 + 40}ms` }}
+                  />
+                  <span
+                    className="bar-enter w-[8px] rounded-t-[2px] bg-ok-500/85"
+                    style={{ height: `${progressHeight}%`, animationDelay: `${index * 45 + 80}ms` }}
+                  />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <span />
+        <div className="flex gap-2 overflow-hidden">
+          {rows.map((project) => (
+            <span key={`label-${project.project_id}`} className="min-w-0 flex-1 text-center">
+              <span className="block font-mono text-2xs text-ink-500">{project.code}</span>
+              <span className="block truncate text-2xs text-ink-400">{project.name.split(' ')[0]}</span>
+            </span>
+          ))}
+        </div>
         </div>
       </div>
 
-      <ul className="divide-y divide-line/70">
-        {rows.map((project) => {
-          const value = metric === 'hours' ? project.hours_burn_pct : project.cost_burn_pct
-          const width = Math.min(100, (value / scaleMax) * 100)
-          const progressWidth = Math.min(100, (project.progress_pct / scaleMax) * 100)
-          const isActive = activeCode === project.code
-
-          return (
-            <li key={project.project_id}>
-              <button
-                type="button"
-                onClick={() => onSelect?.(project)}
-                className={cx(
-                  'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-md px-1 py-2 text-left transition-colors duration-150 ease-[var(--ease-out)] sm:grid-cols-[150px_minmax(0,1fr)_96px] sm:gap-y-0 sm:py-[7px]',
-                  onSelect && 'hover:bg-canvas',
-                  isActive && 'bg-brand-50/60',
-                )}
-              >
-                <span className="order-1 min-w-0">
-                  <span className="block font-mono text-2xs leading-tight text-ink-400">{project.code}</span>
-                  <span className="block truncate text-sm font-medium leading-tight text-ink-800" title={project.name}>
-                    {project.name}
-                  </span>
-                </span>
-
-                <span className="relative order-3 col-span-2 block h-[16px] sm:order-2 sm:col-span-1">
-                  <span className="absolute inset-x-0 top-1/2 h-[7px] -translate-y-1/2 rounded-full bg-line/80" />
-                  <span
-                    className={cx('absolute left-0 top-1/2 h-[7px] -translate-y-1/2 rounded-full', TONE_FILL[project.health_status])}
-                    style={{ width: `${width}%` }}
-                  />
-                  <span
-                    className="absolute -top-0.5 bottom-[-2px] w-px border-l border-dashed border-ink-900/30"
-                    style={{ left: `${ceiling}%` }}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="absolute top-1/2 h-[13px] w-[2px] -translate-y-1/2 rounded-full bg-ink-900/70"
-                    style={{ left: `${progressWidth}%` }}
-                    aria-hidden="true"
-                  />
-                </span>
-
-                <span className="order-2 whitespace-nowrap text-right sm:order-3">
-                  <span className={cx('block text-sm font-semibold leading-tight tabular-nums', TONE_TEXT[project.health_status])}>
-                    {formatPercent(value)}
-                  </span>
-                  <span className="block text-2xs leading-tight tabular-nums text-ink-400">
-                    {metric === 'hours'
-                      ? `${formatHours(project.approved_hours, false)}/${formatHours(project.budget_hours, false)} j`
-                      : formatIDR(project.actual_cost, { compact: true })}
-                  </span>
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-
-      <div className="mt-1 hidden grid-cols-[150px_minmax(0,1fr)_96px] gap-3 border-t border-line/70 pt-1 sm:grid">
-        <span />
-        <span className="flex items-center justify-between">
-          {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
-            <span key={tick} className="text-2xs tabular-nums text-ink-300">
-              {Math.round(scaleMax * tick)}%
-            </span>
-          ))}
-        </span>
-        <span />
-      </div>
-      <p className="mt-2 border-t border-line/70 pt-1.5 text-2xs tabular-nums text-ink-300 sm:hidden">
-        Skala 0–{scaleMax}% · garis putus-putus menandai batas 100%
-      </p>
+      <p className="mt-2 text-2xs text-ink-300 sm:hidden">Geser ke samping untuk melihat seluruh proyek.</p>
     </div>
   )
 }
