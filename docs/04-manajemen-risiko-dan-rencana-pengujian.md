@@ -20,7 +20,7 @@
 ## 4.2 Pendekatan pengujian
 
 1. **Automated feature & service test (PHPUnit)** — `php artisan test`: 36 test, 137 assertion.
-2. **API integration (Postman-style)** — `scripts/api-smoke-test.ps1`: 50 pemeriksaan status & struktur JSON, termasuk 401/403/422.
+2. **API integration (Postman-style)** — `scripts/api-smoke-test.ps1`: 50 pemeriksaan status & struktur JSON, termasuk 401/403/409/422.
 3. **Black-box & RBAC end-to-end** — tiga akun (executive, pm, member) pada SPA.
 4. **Evaluasi ISO/IEC 25010** — functional suitability, security (authorization), performance efficiency, reliability.
 
@@ -38,7 +38,7 @@ Lingkungan: React SPA `localhost:5173`, API `127.0.0.1:8000`, PostgreSQL 16 loka
 | TC-06 | Project | `end_date` < `start_date` | 422 + pesan validasi | **Pass** | smoke #13, TC-06 |
 | TC-07 | Milestone | Progres dari task done | 75% pada contoh 3/4 | **Pass** | `BurnRateTest > progress` |
 | TC-08 | Guard | Alokasi ≤ 100% | 201, `over_allocated:false`, sel hijau | **Pass** | smoke #17/#20 |
-| TC-09 | Guard | Alokasi > 100% | 422 + `excess_hours` + alternatif | **Pass** | smoke #19/#20 |
+| TC-09 | Guard | Alokasi > 100% | 409 Conflict + `excess_hours` + alternatif | **Pass** | smoke #19/#20 |
 | TC-10 | Guard | Jam 0 / negatif | 422 | **Pass** | smoke #21, `CapacityGuardTest` |
 | TC-11 | Kanban | PM buat task + assignee | 201, kartu di To Do | **Pass** | smoke #27 |
 | TC-12 | Kanban | Member pindah status task | 200 + milestone update | **Pass** | smoke #28, `TaskController` |

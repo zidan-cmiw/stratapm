@@ -46,7 +46,8 @@ class AllocationController extends Controller
     /**
      * POST /api/v1/allocations — runs the Capacity Guard before writing (FR-14, FR-15).
      * `preview: true` returns the projection only; an unconfirmed over-allocation is
-     * rejected with HTTP 422 and the guard payload so the UI can ask for an override.
+     * rejected with HTTP 409 Conflict and the guard payload, matching sequence diagram 1,
+     * so the UI can ask for an override.
      */
     public function store(StoreAllocationRequest $request): JsonResponse
     {
@@ -72,7 +73,7 @@ class AllocationController extends Controller
             return $this->respondError(
                 'Capacity Guard: alokasi melampaui kapasitas '.number_format((float) $target->weekly_capacity_hours, 0).' jam/minggu. '
                 .'Kelebihan '.number_format($guard['excess_hours'], 1, ',', '.').' jam pada minggu terberat.',
-                422,
+                409,
                 ['guard' => $guard, 'code' => 'CAPACITY_GUARD_TRIGGERED']
             );
         }

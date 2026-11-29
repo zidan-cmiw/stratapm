@@ -7,6 +7,7 @@ import {
   FilePlus2,
   Inbox,
   ListChecks,
+  Pencil,
   RefreshCw,
   Send,
   X,
@@ -40,6 +41,7 @@ export function TimesheetsPage() {
   const [month, setMonth] = useState('')
   const [showLog, setShowLog] = useState(false)
   const [rejecting, setRejecting] = useState<Timesheet | null>(null)
+  const [editing, setEditing] = useState<Timesheet | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
 
   const mineQuery = useQuery<{ items: Timesheet[]; summary: Record<string, TimesheetSummaryBucket> }>(async () => {
@@ -212,9 +214,20 @@ export function TimesheetsPage() {
 
                     <div className="flex justify-end gap-1.5">
                       {(entry.status === 'draft' || entry.status === 'rejected') && (
-                        <Button variant="soft" size="sm" icon={Send} loading={busyId === entry.id} onClick={() => void submitEntry(entry)}>
-                          Kirim
-                        </Button>
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Pencil}
+                            onClick={() => setEditing(entry)}
+                            disabled={busyId === entry.id}
+                          >
+                            Revisi
+                          </Button>
+                          <Button variant="soft" size="sm" icon={Send} loading={busyId === entry.id} onClick={() => void submitEntry(entry)}>
+                            Kirim
+                          </Button>
+                        </>
                       )}
                       {entry.status === 'approved' && entry.cost_snapshot ? (
                         <span className="text-xs tabular-nums text-ink-400">{formatIDR(entry.cost_snapshot)}</span>
@@ -305,6 +318,23 @@ export function TimesheetsPage() {
             tone: 'ok',
             title: submitted ? 'Timesheet dikirim ke PM' : 'Draft tersimpan',
             description: submitted ? 'Entri masuk ke antrean persetujuan.' : 'Anda dapat mengirimnya nanti dari log.',
+          })
+        }}
+      />
+
+      <EditTimesheetModal
+        entry={editing}
+        onClose={() => setEditing(null)}
+        onSaved={(submitted) => {
+          setEditing(null)
+          mineQuery.reload()
+          if (submitted) queueQuery.reload()
+          toast.push({
+            tone: 'ok',
+            title: submitted ? 'Revisi terkirim ke PM' : 'Revisi tersimpan',
+            description: submitted
+              ? 'Entri kembali ke antrean persetujuan dengan jam yang sudah dikoreksi.'
+              : 'Entri masih berstatus draft dan dapat dikirim nanti.',
           })
         }}
       />
@@ -476,6 +506,129 @@ function LogTimesheetModal({
   )
 }
 
+function EditTimesheetModal({
+  entry,
+  onClose,
+  onSaved,
+}: {
+  entry: Timesheet | null
+  onClose: () => void
+  onSaved: (submitted: boolean) => void
+}) {
+  const [hours, setHours] = useState(0)
+  const [workDate, setWorkDate] = useState('')
+  const [notes, setNotes] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const key = entry?.id ?? 0
+  const [loadedKey, setLoadedKey] = useState(0)
+  if (entry && key !== loadedKey) {
+    setLoadedKey(key)
+    setHours(entry.hours_logged)
+    setWorkDate(entry.work_date)
+    setNotes(entry.work_notes ?? '')
+    setError(null)
+  }
+
+  async function save(submit: boolean) {
+    if (!entry) return
+
+    if (hours < 0.5 || hours > 16) {
+      setError('Durasi harus antara 0,5 dan 16 jam per entri.')
+      return
+    }
+    if (workDate > new Date().toISOString().slice(0, 10)) {
+      setError('Tanggal kerja tidak boleh melewati hari ini.')
+      return
+    }
+
+    setSaving(true)
+    setError(null)
+    try {
+      await api.patch(`/timesheets/${entry.id}`, {
+        hours_logged: hours,
+        work_date: workDate,
+        work_notes: notes || null,
+      })
+      if (submit) {
+        await api.post(`/timesheets/${entry.id}/submit`)
+      }
+      onSaved(submit)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={Boolean(entry)}
+      onClose={onClose}
+      title="Revisi entri timesheet"
+      description="Perbaiki durasi, tanggal, atau catatan lalu kirim ulang ke PM untuk disetujui."
+      width={520}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Batal</Button>
+          <Button variant="secondary" onClick={() => void save(false)} loading={saving}>
+            Simpan draft
+          </Button>
+          <Button variant="primary" icon={Send} onClick={() => void save(true)} loading={saving}>
+            Simpan &amp; kirim
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3.5">
+        {entry && (
+          <div className="rounded-lg border border-line bg-surface-muted px-3 py-2 text-sm leading-relaxed text-ink-600">
+            <span className="font-mono">{entry.task?.code}</span> · {entry.task?.title}
+            <span className="mt-0.5 block text-xs text-ink-400">
+              {entry.project?.code} · status saat ini {entry.status}
+              {entry.rejection_note ? ` · alasan PM: ${entry.rejection_note}` : ''}
+            </span>
+          </div>
+        )}
+
+        {error && <div className="rounded-lg border border-bad-100 bg-bad-50 px-3 py-2 text-sm text-bad-700">{error}</div>}
+
+        <FormGrid>
+          <Field label="Tanggal kerja" required>
+            <Input
+              type="date"
+              max={new Date().toISOString().slice(0, 10)}
+              value={workDate}
+              onChange={(event) => setWorkDate(event.target.value)}
+            />
+          </Field>
+          <Field label="Durasi" required hint="0,5–16 jam per entri">
+            <Input
+              type="number"
+              min={0.5}
+              max={16}
+              step={0.5}
+              value={hours}
+              onChange={(event) => setHours(Number(event.target.value))}
+              suffix="jam"
+            />
+          </Field>
+        </FormGrid>
+
+        <Field label="Catatan pekerjaan">
+          <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Apa yang dikerjakan pada entri ini?" />
+        </Field>
+
+        <p className="flex items-start gap-1.5 rounded-lg bg-canvas px-3 py-2 text-xs leading-relaxed text-ink-500">
+          <CircleSlash className="mt-0.5 size-3 shrink-0" />
+          Setelah dikirim, entri terkunci dari perubahan sampai PM memutuskan (approve / reject).
+        </p>
+      </div>
+    </Modal>
+  )
+}
+
 function RejectModal({
   entry,
   onClose,
@@ -491,7 +644,12 @@ function RejectModal({
   const valid = note.trim().length >= 10
 
   async function reject() {
-    if (!entry || !valid) return
+    if (!entry) return
+    if (!valid) {
+      // Mirrors the API's HTTP 422 branch from activity diagram 2.
+      setError('Alasan penolakan wajib diisi minimal 10 karakter.')
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -515,7 +673,7 @@ function RejectModal({
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Batal</Button>
-          <Button variant="danger" onClick={reject} loading={saving} disabled={!valid}>
+          <Button variant="danger" onClick={reject} loading={saving}>
             Tolak entri
           </Button>
         </>

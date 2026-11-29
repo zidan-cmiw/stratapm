@@ -686,7 +686,7 @@ function AllocateDrawer({
                           <p className="text-2xs tabular-nums text-ink-400">
                             {formatHours(alternative.allocated_hours, false)}/{formatHours(alternative.capacity_hours, false)} j · sisa{' '}
                             {formatHours(alternative.available_hours, false)} j
-                            {alternative.same_department ? ' · satu divisi' : ''}
+                            {alternative.same_department ? ' · satu divisi' : ' · divisi lain'}
                           </p>
                         </div>
                         <Tip label="Pindahkan alokasi ke engineer ini">

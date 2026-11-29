@@ -155,7 +155,7 @@ $overAlloc = Invoke-Api -Method POST -Path "/allocations" -Token $pm -Body @{
     project_id = $projectId; user_id = $raffaelId; allocated_hours_per_week = 12
     start_date = $weekStart; end_date = $weekEnd
 }
-Check "POST /allocations +12h -> 422 Capacity Guard" ($overAlloc.Status -eq 422 -and $overAlloc.Json.guard.over_allocated -eq $true) $overAlloc.Raw
+Check "POST /allocations +12h -> 409 Capacity Guard" ($overAlloc.Status -eq 409 -and $overAlloc.Json.guard.over_allocated -eq $true) $overAlloc.Raw
 Check "Guard: 48h / 120% / kelebihan 8h" ($overAlloc.Json.guard.weeks[0].total_hours -eq 48 -and $overAlloc.Json.guard.weeks[0].utilisation -eq 120 -and $overAlloc.Json.guard.excess_hours -eq 8) $overAlloc.Raw
 Check "Guard menawarkan engineer dengan kapasitas tersisa" ($overAlloc.Json.guard.alternatives.Count -gt 0) $overAlloc.Raw
 

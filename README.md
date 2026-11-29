@@ -1,4 +1,4 @@
-﻿# StrataPM
+# StrataPM
 
 **Enterprise Project, Resource Allocation & Timesheet Platform** untuk studi kasus **PT Nusantara Digital Solutions** — tugas akhir Pertemuan 13, dibangun sesuai *Laporan Perencanaan, Analisis Sistem & Perancangan Arsitektur (Minggu 1 / Sprint 0)*.
 
@@ -137,8 +137,9 @@ Struktur frontend: `src/lib` (API client, auth, format, types), `src/components`
 1. **Executive** (`hendra.vp@…`) — dashboard: 4 KPI, burn PRJ-016 > 100% (Over Budget), dua engineer over-allocated, audit trail terbaru, unduh CSV.
 2. **PM** (`sarah.pm@…`) — `/capacity`: Raffael 36/40 jam (90%). Klik *Alokasi baru* → 12 jam → Capacity Guard menampilkan **48 jam / 120%**, kelebihan **8 jam**, dan rekomendasi Zidane 28/40 (12 jam tersedia). Simpan dengan override → tercatat di audit log.
 3. **Team Member** (`raffael@…`) — papan Kanban: pindahkan kartu (drag atau lewat drawer), lalu catat timesheet 6,5 jam dan kirim.
-4. **PM** — `/timesheets` antrean approval: tolak satu entri tanpa alasan (validasi 422), isi alasan, lalu setujui entri lain → burn rate proyek bertambah dan audit log bertambah.
-5. **Audit** — tunjukkan baris `timesheet.approved` dan `allocation.over_allocation_override` beserta nilai lama/baru.
+4. **PM** — `/timesheets` antrean approval: klik *Tolak* tanpa alasan → muncul validasi wajib ≥ 10 karakter, isi alasan, lalu setujui entri lain → burn rate proyek bertambah dan audit log bertambah.
+5. **Member** — buka entri *Rejected*, klik *Revisi*, koreksi jam, lalu *Simpan & kirim*: entri kembali ke antrean dengan alasan penolakan tetap terlihat.
+6. **Audit** — tunjukkan baris `timesheet.approved`, `timesheet.rejected`, dan `allocation.over_allocation_override` beserta nilai lama/baru.
 
 Data demo menjamin urutan ini: Raffael 36 jam, Zidane 28 jam, Arif 42 jam (105%), Sinta 44 jam (110%), PRJ-016 109,7% jam.
 
@@ -149,7 +150,7 @@ Data demo menjamin urutan ini: Raffael 36 jam, Zidane 28 jam, Arif 42 jam (105%)
 | Lapisan | Perintah | Hasil |
 | --- | --- | --- |
 | Feature test (PHPUnit) | `cd backend && php artisan test` | **36 test / 137 assertion lulus** — Capacity Guard, Burn Rate, workflow timesheet, RBAC, audit |
-| Kontrak API end-to-end | `powershell -File scripts\api-smoke-test.ps1` | **50 pemeriksaan lulus** — auth, RBAC, CRUD, guard 422/201, approval, CSV, revoke token |
+| Kontrak API end-to-end | `powershell -File scripts\api-smoke-test.ps1` | **50 pemeriksaan lulus** — auth, RBAC, CRUD, guard 409/201, approval, CSV, revoke token |
 | Uji manual UI | `scripts\dev.cmd` + skrip demo di atas | 20 test case laporan dipetakan di [`docs/04`](docs/04-manajemen-risiko-dan-rencana-pengujian.md) |
 
 Cuplikan hasil `php artisan stratapm:status`:

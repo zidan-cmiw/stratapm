@@ -130,7 +130,7 @@ class CapacityGuardTest extends TestCase
         ];
 
         $blocked = $this->actingAs($pm, 'sanctum')->postJson('/api/v1/allocations', $payload);
-        $blocked->assertStatus(422)->assertJsonPath('guard.over_allocated', true);
+        $blocked->assertStatus(409)->assertJsonPath('guard.over_allocated', true);
         $this->assertDatabaseCount('resource_allocations', 1);
 
         $confirmed = $this->actingAs($pm, 'sanctum')->postJson('/api/v1/allocations', $payload + ['confirm_override' => true]);

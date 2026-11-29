@@ -13,7 +13,7 @@ Authorization: Bearer <token>
 Accept: application/json
 ```
 
-Kode status yang dipakai: `200 OK`, `201 Created`, `401 Unauthenticated/Token dicabut`, `403 Forbidden (RBAC)`, `404 Not Found`, `405 Method Not Allowed` (tidak ada endpoint mutasi audit), `422 Unprocessable Entity` (validasi / Capacity Guard), `429 Too Many Requests` (60 req/menit per pengguna).
+Kode status yang dipakai: `200 OK`, `201 Created`, `401 Unauthenticated/Token dicabut`, `403 Forbidden (RBAC)`, `404 Not Found`, `405 Method Not Allowed` (tidak ada endpoint mutasi audit), `409 Conflict` (Capacity Guard menolak alokasi yang melewati kapasitas sampai `confirm_override` dikirim), `422 Unprocessable Entity` (validasi FormRequest), `429 Too Many Requests` (60 req/menit per pengguna).
 
 **29 route**: 26 endpoint pada laporan (tabel §3.4) ditambah `POST /departments`, `PATCH /departments/{id}` (FR-04) dan `PATCH /timesheets/{id}` (FR-16: revisi entri draft/rejected).
 
@@ -60,7 +60,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/auth/login \
 | # | Method | Endpoint | Peran | Keterangan |
 | --- | --- | --- | --- | --- |
 | 14 | GET | `/allocations/capacity-matrix?weeks=4` | Semua | PM/Exec: seluruh engineer, `hourly_rate` ikut. Member: hanya baris sendiri tanpa tarif |
-| 15 | POST | `/allocations` | Executive, PM | Menjalankan Capacity Guard. `preview: true` → hanya proyeksi. Over-allocation tanpa `confirm_override` → **422** + payload `guard` |
+| 15 | POST | `/allocations` | Executive, PM | Menjalankan Capacity Guard. `preview: true` → hanya proyeksi. Over-allocation tanpa `confirm_override` → **409 Conflict** + payload `guard` (sesuai sequence diagram 1) |
 | 16 | DELETE | `/allocations/{id}` | Executive, PM | Hapus alokasi (audit `allocation.deleted`) |
 
 Contoh guard yang ditolak (TC-09 laporan):
